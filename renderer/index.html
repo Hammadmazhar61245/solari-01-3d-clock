@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' data: blob:; img-src 'self' data: blob:; media-src 'self' blob:;" />
+  <title>SOLARI-01 — 3D Split-Flap Clock & Time Tracker</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/build/three.module.js",
+        "three/addons/": "/vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body class="mode-clock">
+  <!-- Full-Screen 3D Split-Flap Canvas -->
+  <div id="webgl-container" aria-label="3D Split-Flap Desk Clock"></div>
+
+  <!-- Subtle Studio Vignette -->
+  <div class="vignette-overlay" aria-hidden="true"></div>
+
+  <!-- Top Frameless Bar -->
+  <header id="top-bar" class="top-bar zen-hide">
+    <div class="top-left">
+      <div class="brand-chip">
+        <span class="brand-dot" id="status-led"></span>
+        <span class="brand-name">SOLARI-01</span>
+        <span class="brand-meta" id="header-date">SAT · 28 NOV</span>
+      </div>
+
+      <div class="cam-pills" role="group" aria-label="Camera views">
+        <button class="cam-btn active" data-cam="0" type="button" title="Front View (1)">1 Front</button>
+        <button class="cam-btn" data-cam="1" type="button" title="Studio 3/4 View (2)">2 3/4</button>
+        <button class="cam-btn" data-cam="2" type="button" title="Low Desk View (3)">3 Low</button>
+        <button class="cam-btn" data-cam="3" type="button" title="Flap Macro View (4)">4 Macro</button>
+      </div>
+    </div>
+
+    <div class="drag-region" title="Drag window"></div>
+
+    <div class="window-controls">
+      <button id="btn-logbook" class="icon-btn wide-btn" type="button" title="Time Logbook (L)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <path d="M4 6h16M4 12h16M4 18h10"></path>
+        </svg>
+        <span id="log-count-badge">Log (0)</span>
+      </button>
+      <button id="btn-zen" class="icon-btn" type="button" title="Zen Mode (Z)" aria-label="Zen Mode">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <circle cx="12" cy="12" r="8"></circle>
+          <circle cx="12" cy="12" r="2.2" fill="currentColor"></circle>
+        </svg>
+      </button>
+      <button id="btn-awake" class="icon-btn active" type="button" title="Keep Display Awake" aria-label="Keep Display Awake">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12"></path>
+        </svg>
+      </button>
+      <button id="btn-pin" class="icon-btn" type="button" title="Pin Always on Top (T)" aria-label="Always on Top">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <path d="M12 17v5"></path>
+          <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1V4H8v2h1v4.76z"></path>
+        </svg>
+      </button>
+      <button id="btn-fullscreen" class="icon-btn" type="button" title="Fullscreen (F / F11)" aria-label="Fullscreen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"></path>
+        </svg>
+      </button>
+      <button id="btn-minimize" class="icon-btn" type="button" title="Minimize" aria-label="Minimize">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <path d="M5 12h14"></path>
+        </svg>
+      </button>
+      <button id="btn-close" class="icon-btn close-btn" type="button" title="Close" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+          <path d="M6 6l12 12M18 6L6 18"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Minimal Zen Mode Restore Pill (Only shown in Zen Mode on hover) -->
+  <button id="zen-exit-pill" class="zen-exit-pill" type="button">Exit Zen (Z)</button>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Slide-Out Time Logbook Drawer -->
+  <aside id="logbook-drawer" class="logbook-drawer" aria-label="Time Logbook">
+    <div class="drawer-header">
+      <div>
+        <h2 class="drawer-title">TIME LOGBOOK</h2>
+        <p class="drawer-sub" id="today-total-text">Today: 00h 00m</p>
+      </div>
+      <div class="drawer-actions">
+        <button id="btn-export-csv" class="mini-btn" type="button" title="Export sessions to CSV">CSV</button>
+        <button id="btn-close-logbook" class="icon-btn" type="button" aria-label="Close Logbook">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path d="M6 6l12 12M18 6L6 18"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="dist-section">
+      <div id="tag-dist-bar" class="tag-dist-bar"></div>
+      <div id="tag-dist-legend" class="tag-dist-legend"></div>
+    </div>
+
+    <div id="session-list" class="session-list">
+      <div class="empty-log">No logged blocks yet. Track a session or finish a timer and click Log.</div>
+    </div>
+  </aside>
+
+  <!-- Bottom Floating Industrial Frosted-Glass Control Console -->
+  <footer id="dock-wrap" class="dock-wrap zen-hide">
+    <!-- Context Bar: TRACK MODE -->
+    <div class="context-bar track-only">
+      <input id="track-task-input" class="task-input" type="text" maxlength="48" placeholder="What are you working on?" aria-label="Current task label" />
+      <div class="tag-pills" id="track-tag-pills">
+        <button class="tag-pill active" data-tag="Coding" type="button"><span class="tag-swatch swatch-coding"></span>Coding</button>
+        <button class="tag-pill" data-tag="Study" type="button"><span class="tag-swatch swatch-study"></span>Study</button>
+        <button class="tag-pill" data-tag="Design" type="button"><span class="tag-swatch swatch-design"></span>Design</button>
+        <button class="tag-pill" data-tag="Deep Work" type="button"><span class="tag-swatch swatch-deep"></span>Deep Work</button>
+      </div>
+      <div class="track-actions">
+        <button id="btn-track-toggle" class="action-btn primary-terracotta" type="button">Start</button>
+        <button id="btn-track-lap" class="action-btn" type="button" disabled>Lap</button>
+        <button id="btn-track-log" class="action-btn primary-sage" type="button" disabled>Log Session</button>
+        <button id="btn-track-reset" class="action-btn" type="button">Reset</button>
+      </div>
+      <div id="lap-strip" class="lap-strip"></div>
+    </div>
+
+    <!-- Context Bar: INDUSTRIAL TIMER MODE -->
+    <div class="context-bar timer-only">
+      <div class="timer-top-row">
+        <div class="preset-group" role="group" aria-label="Duration presets">
+          <button class="preset-btn" data-sec="900" type="button">15m</button>
+          <button class="preset-btn active" data-sec="1500" type="button">25m</button>
+          <button class="preset-btn" data-sec="2700" type="button">45m</button>
+          <button class="preset-btn" data-sec="3600" type="button">60m</button>
+          <button class="preset-btn" data-sec="5400" type="button">90m</button>
+        </div>
+
+        <div class="stepper-group" aria-label="Custom timer duration">
+          <label class="step-field">
+            <input id="timer-in-h" class="step-input" type="number" min="0" max="23" value="0" />
+            <span>H</span>
+          </label>
+          <span class="step-colon">:</span>
+          <label class="step-field">
+            <input id="timer-in-m" class="step-input" type="number" min="0" max="59" value="25" />
+            <span>M</span>
+          </label>
+          <span class="step-colon">:</span>
+          <label class="step-field">
+            <input id="timer-in-s" class="step-input" type="number" min="0" max="59" value="0" />
+            <span>S</span>
+          </label>
+        </div>
+
+        <div class="timer-telemetry" id="timer-eta-badge">READY · 25m 00s</div>
+
+        <div class="timer-actions">
+          <button id="btn-timer-toggle" class="action-btn primary-terracotta" type="button">Start</button>
+          <button id="btn-timer-log" class="action-btn primary-sage" type="button" disabled>Log Block</button>
+          <button id="btn-timer-reset" class="action-btn" type="button">Reset</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Primary Mode & Hardware Dock -->
+    <div class="dock" role="toolbar" aria-label="SOLARI-01 controls">
+      <div class="seg-group">
+        <button id="btn-mode-clock" class="dock-btn active" type="button">Clock</button>
+        <button id="btn-mode-track" class="dock-btn" type="button">Track</button>
+        <button id="btn-mode-timer" class="dock-btn" type="button">Timer</button>
+      </div>
+
+      <span class="dock-sep"></span>
+
+      <button id="btn-format" class="dock-btn" type="button" title="Toggle 12H / 24H (H)">24H</button>
+      <span class="dock-sep"></span>
+      <button id="btn-sound" class="dock-btn active" type="button" title="Toggle Mechanical Flap Audio (M)">
+        <span class="led-dot"></span>
+        <span>Clack</span>
+      </button>
+      <span class="dock-sep"></span>
+      <span class="dock-readout" id="dock-mini-readout">00:00:00</span>
+    </div>
+
+    <div class="shortcut-strip" aria-hidden="true">
+      <span>DRAG Orbit 3D</span>
+      <span>CLICK Top Keys</span>
+      <span>1–4 Views</span>
+      <span>TAB Mode</span>
+      <span>SPACE Play/Pause</span>
+      <span>R Reset</span>
+      <span>L Logbook</span>
+      <span>M Clack</span>
+      <span>Z Zen</span>
+    </div>
+  </footer>
+
+  <!-- Classic non-module scripts initialize UI immediately regardless of 3D status -->
+  <script src="audio.js"></script>
+  <script src="app.js"></script>
+  <!-- 3D Three.js Split-Flap Scene loads over local loopback HTTP -->
+  <script type="module" src="scene3d.js"></script>
+</body>
+</html>

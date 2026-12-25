@@ -1,0 +1,36 @@
+{
+  "name": "solari-01-3d-clock",
+  "version": "1.0.0",
+  "description": "SOLARI-01 \u2014 3D Digital Split-Flap Desk Clock, Time Tracker & Industrial Countdown Timer",
+  "author": "Muhammad Hammad",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win dir",
+    "build:portable": "electron-builder --win portable"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "electron": "33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.solari01.clock",
+    "productName": "SOLARI-01",
+    "asar": false,
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "node_modules/three/build/three.module.js",
+      "node_modules/three/build/three.core.js",
+      "node_modules/three/examples/jsm/**/*"
+    ],
+    "win": {
+      "target": "dir",
+      "signAndEditExecutable": false
+    }
+  }
+}

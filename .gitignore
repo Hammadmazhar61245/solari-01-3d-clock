@@ -1,0 +1,11 @@
+# Dependencies
+node_modules/
+
+# Electron Builder Outputs
+dist/
+
+# Logs & OS Artifacts
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
